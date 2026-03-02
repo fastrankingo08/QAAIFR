@@ -1,0 +1,6 @@
+# Nginx Config Example for SPA Fallback
+# Add this to your server block in nginx.conf
+
+location / {
+    try_files $uri $uri/ /index.html;
+}

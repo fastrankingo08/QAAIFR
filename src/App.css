@@ -1,0 +1,15 @@
+ /* Makes images, SVGs, and media fully responsive */
+img, svg, video, iframe, object, embed {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Ensures no horizontal overflow */
+html, body, #root, #root > div {
+  width: 100%;
+  overflow-x: hidden;
+}
+
+* {
+  box-sizing: border-box;
+}

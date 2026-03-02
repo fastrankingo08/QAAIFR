@@ -1,0 +1,88 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --brand-blue: #2C71F6;
+  --brand-black: #202020;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    @apply bg-gray-50 dark:bg-gray-950;
+    color: var(--brand-black);
+  }
+}
+
+.filename-cell mark.highlight-number {
+  background: #ffeb3b;
+  color: #333;
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+html {
+  background-color: #e2e8f0;
+}
+
+* {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html.dark {
+  background-color: #030712;
+}
+
+/* Global dark overrides for hardcoded light token classes used across newpages */
+html.dark .bg-\[\#F7F9FC\],
+html.dark .bg-\[\#F8F9FC\],
+html.dark .bg-\[\#F9FAFC\],
+html.dark .bg-\[\#F8FAFE\],
+html.dark .bg-\[\#F9FBFF\],
+html.dark .bg-\[\#FCFDFE\],
+html.dark .bg-\[\#FBFCFE\],
+html.dark .bg-\[\#F7F8FA\],
+html.dark .bg-\[\#F7F9FD\],
+html.dark .bg-\[\#EEF3FF\],
+html.dark .bg-\[\#EFFFF3\],
+html.dark .bg-\[\#E8F4F1\],
+html.dark .bg-\[\#F6F2F3\],
+html.dark .bg-\[\#F5F3EF\] {
+  background-color: #111827 !important;
+}
+
+html.dark [class*="border-[#D"],
+html.dark [class*="border-[#E"] {
+  border-color: #374151 !important;
+}
+
+/* Subtle fade-in animation for page content */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.4s ease-out forwards;
+}
+
+/* Card hover lift effect */
+@keyframes cardLift {
+  to {
+    transform: translateY(-2px);
+    box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  }
+}
+
