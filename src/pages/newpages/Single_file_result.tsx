@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, Headphones, FileText, CheckSquare, Mic, Clock } from "lucide-react";
+import { ArrowLeft, Headphones, FileText, CheckSquare, Mic, Clock, Eye } from "lucide-react";
 import Navbar from "../../components/Navbar";
 import Sidebar from "../../components/Sidebar";
 import { apiUrl, fetchWithAuth } from "../../api";
@@ -940,7 +940,7 @@ const SingleFileResult = () => {
                   transition={{ duration: 0.4, delay: 0.12, ease: "easeOut" }}
                   className="mb-6"
                 >
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 p-[2px] shadow-xl">
+                  <div className="relative overflow-visible rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 p-[2px] shadow-xl">
                     <div className="rounded-[14px] bg-slate-50 dark:bg-gray-800/90 p-5 sm:p-6 border border-slate-200/50 dark:border-gray-700/50">
                       <div className="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-6">
                         <div className="flex items-center gap-3">
@@ -948,7 +948,15 @@ const SingleFileResult = () => {
                             <Clock className="w-6 h-6 text-amber-600 dark:text-amber-400" />
                           </div>
                           <div>
-                            <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">Total Time</div>
+                            <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
+                              <span>File Processing Time</span>
+                              <span className="relative inline-flex items-center group" aria-label="Processing time info">
+                                <Eye className="w-3.5 h-3.5 text-amber-600/80 dark:text-amber-400/80" />
+                                <span className="pointer-events-none absolute left-1/2 bottom-full z-20 mb-1 w-56 -translate-x-1/2 rounded-md bg-gray-900 px-2 py-1 text-[10px] normal-case tracking-normal text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100">
+                                  This is the total time taken to complete file processing from start to finish.
+                                </span>
+                              </span>
+                            </div>
                             <div className="text-2xl font-black text-gray-900 dark:text-gray-100">
                               {typeof qaResult.timing_metrics.total === "number" ? formatTime(qaResult.timing_metrics.total) : "-"}
                             </div>
@@ -957,19 +965,43 @@ const SingleFileResult = () => {
                         <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3 border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-gray-700 pt-4 sm:pt-0 sm:pl-6">
                           {typeof qaResult.timing_metrics.transcription === "number" && (
                             <div className="rounded-lg bg-amber-50/70 dark:bg-amber-950/30 px-3 py-2 border border-amber-100 dark:border-amber-800/30">
-                              <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 uppercase">Transcription</div>
+                              <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 uppercase flex items-center gap-1">
+                                <span>Transcription</span>
+                                <span className="relative inline-flex items-center group" aria-label="Transcription info">
+                                  <Eye className="w-3 h-3 text-amber-600/80 dark:text-amber-400/80" />
+                                  <span className="pointer-events-none absolute left-1/2 bottom-full z-20 mb-1 w-52 -translate-x-1/2 rounded-md bg-gray-900 px-2 py-1 text-[10px] normal-case tracking-normal text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100">
+                                    This is the time taken to convert audio (or speech) into text.
+                                  </span>
+                                </span>
+                              </div>
                               <div className="text-sm font-bold text-gray-800 dark:text-gray-200">{formatTime(qaResult.timing_metrics.transcription)}</div>
                             </div>
                           )}
                           {typeof qaResult.timing_metrics.analysis === "number" && (
                             <div className="rounded-lg bg-orange-50/70 dark:bg-orange-950/30 px-3 py-2 border border-orange-100 dark:border-orange-800/30">
-                              <div className="text-[10px] font-semibold text-orange-600 dark:text-orange-400 uppercase">Analysis</div>
+                              <div className="text-[10px] font-semibold text-orange-600 dark:text-orange-400 uppercase flex items-center gap-1">
+                                <span>Analysis</span>
+                                <span className="relative inline-flex items-center group" aria-label="Analysis info">
+                                  <Eye className="w-3 h-3 text-orange-600/80 dark:text-orange-400/80" />
+                                  <span className="pointer-events-none absolute left-1/2 bottom-full z-20 mb-1 w-56 -translate-x-1/2 rounded-md bg-gray-900 px-2 py-1 text-[10px] normal-case tracking-normal text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100">
+                                    This is the time taken to process and analyze the transcribed text.
+                                  </span>
+                                </span>
+                              </div>
                               <div className="text-sm font-bold text-gray-800 dark:text-gray-200">{formatTime(qaResult.timing_metrics.analysis)}</div>
                             </div>
                           )}
                           {typeof qaResult.timing_metrics.db_io === "number" && (
                             <div className="rounded-lg bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2 border border-rose-100 dark:border-rose-800/30">
-                              <div className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 uppercase">DB I/O</div>
+                              <div className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 uppercase flex items-center gap-1">
+                                <span>DB I/O</span>
+                                <span className="relative inline-flex items-center group" aria-label="DB I/O info">
+                                  <Eye className="w-3 h-3 text-rose-600/80 dark:text-rose-400/80" />
+                                  <span className="pointer-events-none absolute left-1/2 bottom-full z-20 mb-1 w-44 -translate-x-1/2 rounded-md bg-gray-900 px-2 py-1 text-[10px] normal-case tracking-normal text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100">
+                                    It stands for Database Input/Output.
+                                  </span>
+                                </span>
+                              </div>
                               <div className="text-sm font-bold text-gray-800 dark:text-gray-200">{formatTime(qaResult.timing_metrics.db_io)}</div>
                             </div>
                           )}
