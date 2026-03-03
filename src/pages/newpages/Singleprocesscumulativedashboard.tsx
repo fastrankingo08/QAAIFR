@@ -465,6 +465,8 @@ const Singleprocesscumulativedashboard = () => {
     if (!el) return;
     setExportingPdf(true);
     let sandbox: HTMLDivElement | null = null;
+    const hasUnsupportedColorFn = (value: string) =>
+      /(oklch|oklab|lab|lch|color)\(/i.test(value);
     try {
       const sourceWidth = Math.max(el.scrollWidth, Math.ceil(el.getBoundingClientRect().width));
       const clone = el.cloneNode(true) as HTMLElement;
@@ -480,12 +482,12 @@ const Singleprocesscumulativedashboard = () => {
           const value = computed.getPropertyValue(prop);
           if (!value) continue;
           if (prop.startsWith("--")) continue;
-          if (value.toLowerCase().includes("okl")) continue;
+          if (hasUnsupportedColorFn(value)) continue;
           targetEl.style.setProperty(prop, value, computed.getPropertyPriority(prop));
         }
         ["fill", "stroke", "color", "stop-color", "flood-color", "lighting-color", "bgcolor"].forEach((attr) => {
           const attrValue = targetEl.getAttribute(attr);
-          if (attrValue && attrValue.toLowerCase().includes("okl")) targetEl.setAttribute(attr, "#000000");
+          if (attrValue && hasUnsupportedColorFn(attrValue)) targetEl.setAttribute(attr, "#000000");
         });
 
         const sourceChildren = Array.from(sourceEl.children);
@@ -522,10 +524,10 @@ const Singleprocesscumulativedashboard = () => {
           clonedDoc.querySelectorAll("style, link[rel='stylesheet']").forEach((node) => node.remove());
           clonedDoc.querySelectorAll<HTMLElement>("*").forEach((node) => {
             const styleAttr = node.getAttribute("style");
-            if (styleAttr && styleAttr.toLowerCase().includes("okl")) node.removeAttribute("style");
+            if (styleAttr && hasUnsupportedColorFn(styleAttr)) node.removeAttribute("style");
             ["fill", "stroke", "color", "stop-color", "flood-color", "lighting-color", "bgcolor"].forEach((attr) => {
               const v = node.getAttribute(attr);
-              if (v && v.toLowerCase().includes("okl")) node.setAttribute(attr, "#000000");
+              if (v && hasUnsupportedColorFn(v)) node.setAttribute(attr, "#000000");
             });
           });
           if (clonedDoc.body) clonedDoc.body.style.background = "#ffffff";
