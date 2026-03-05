@@ -486,66 +486,126 @@ const Singleprocesscumulativedashboard = () => {
     const el = exportContentRef.current;
     if (!el) return;
     setExportingPdf(true);
+    let sandbox: HTMLDivElement | null = null;
+    const hasUnsupportedColorFn = (value: string) =>
+      /(oklch|oklab|lab|lch|color)\(/i.test(value);
     try {
-      const iframe = document.createElement("iframe");
-      iframe.style.cssText = "position:absolute;width:9999px;height:9999px;left:-9999px;top:0;visibility:hidden;";
-      document.body.appendChild(iframe);
-      const iframeDoc = iframe.contentDocument ?? iframe.contentWindow?.document;
-      if (!iframeDoc || !iframeDoc.body) {
-        document.body.removeChild(iframe);
-        throw new Error("Could not create export iframe");
-      }
+      const sourceWidth = Math.max(el.scrollWidth, Math.ceil(el.getBoundingClientRect().width));
       const clone = el.cloneNode(true) as HTMLElement;
-      const copyComputedStyles = (source: Element, cloneEl: Element) => {
-        if (source.nodeType !== Node.ELEMENT_NODE || cloneEl.nodeType !== Node.ELEMENT_NODE) return;
-        const computed = getComputedStyle(source);
-        const target = cloneEl as HTMLElement;
+
+      const copyComputedStyles = (sourceNode: Element, targetNode: Element) => {
+        const sourceEl = sourceNode as HTMLElement;
+        const targetEl = targetNode as HTMLElement;
+        const computed = getComputedStyle(sourceEl);
+        targetEl.removeAttribute("class");
+        targetEl.removeAttribute("style");
         for (let i = 0; i < computed.length; i++) {
           const prop = computed[i];
           const value = computed.getPropertyValue(prop);
-          if (value && typeof value === "string" && !value.includes("oklch"))
-            target.style.setProperty(prop, value);
+          if (!value) continue;
+          if (prop.startsWith("--")) continue;
+          if (hasUnsupportedColorFn(value)) continue;
+          targetEl.style.setProperty(prop, value, computed.getPropertyPriority(prop));
         }
-        const srcChildren = Array.from(source.children);
-        const cloneChildren = Array.from(cloneEl.children);
-        srcChildren.forEach((srcChild, i) => {
-          if (cloneChildren[i]) copyComputedStyles(srcChild, cloneChildren[i]);
+        ["fill", "stroke", "color", "stop-color", "flood-color", "lighting-color", "bgcolor"].forEach((attr) => {
+          const attrValue = targetEl.getAttribute(attr);
+          if (attrValue && hasUnsupportedColorFn(attrValue)) targetEl.setAttribute(attr, "#000000");
+        });
+
+        const sourceChildren = Array.from(sourceEl.children);
+        const targetChildren = Array.from(targetEl.children);
+        sourceChildren.forEach((child, idx) => {
+          const targetChild = targetChildren[idx];
+          if (targetChild) copyComputedStyles(child, targetChild);
         });
       };
+
       copyComputedStyles(el, clone);
-      iframeDoc.body.style.margin = "0";
-      iframeDoc.body.style.background = "#ffffff";
-      iframeDoc.body.appendChild(clone);
+      clone.style.width = `${sourceWidth}px`;
+
+      sandbox = document.createElement("div");
+      sandbox.style.position = "fixed";
+      sandbox.style.left = "-100000px";
+      sandbox.style.top = "0";
+      sandbox.style.width = `${sourceWidth}px`;
+      sandbox.style.background = "#ffffff";
+      sandbox.style.zIndex = "-1";
+      sandbox.appendChild(clone);
+      document.body.appendChild(sandbox);
 
       const canvas = await html2canvas(clone, {
         scale: 2,
         useCORS: true,
         logging: false,
         backgroundColor: "#ffffff",
+        width: clone.scrollWidth,
+        height: clone.scrollHeight,
+        scrollX: 0,
+        scrollY: 0,
+        onclone: (clonedDoc) => {
+          clonedDoc.querySelectorAll("style, link[rel='stylesheet']").forEach((node) => node.remove());
+          clonedDoc.querySelectorAll<HTMLElement>("*").forEach((node) => {
+            const styleAttr = node.getAttribute("style");
+            if (styleAttr && hasUnsupportedColorFn(styleAttr)) node.removeAttribute("style");
+            ["fill", "stroke", "color", "stop-color", "flood-color", "lighting-color", "bgcolor"].forEach((attr) => {
+              const v = node.getAttribute(attr);
+              if (v && hasUnsupportedColorFn(v)) node.setAttribute(attr, "#000000");
+            });
+          });
+          if (clonedDoc.body) clonedDoc.body.style.background = "#ffffff";
+        },
       });
-      document.body.removeChild(iframe);
-      const imgData = canvas.toDataURL("image/png");
+
       const pdf = new jsPDF("p", "mm", "a4");
       const pageWidth = 210;
       const pageHeight = 297;
       const margin = 10;
       const contentWidth = pageWidth - 2 * margin;
       const contentHeight = pageHeight - 2 * margin;
-      const imgWidth = contentWidth;
-      const imgHeight = (canvas.height * contentWidth) / canvas.width;
-      const numPages = Math.ceil(imgHeight / contentHeight) || 1;
+      const pxPerMm = canvas.width / contentWidth;
+      const pageHeightPx = Math.floor(contentHeight * pxPerMm);
+      let renderedHeightPx = 0;
+      let pageIndex = 0;
 
-      for (let page = 0; page < numPages; page++) {
-        if (page > 0) pdf.addPage();
-        const yOffset = page * contentHeight;
-        pdf.addImage(imgData, "PNG", margin, margin - yOffset, imgWidth, imgHeight);
+      while (renderedHeightPx < canvas.height) {
+        const sliceHeightPx = Math.min(pageHeightPx, canvas.height - renderedHeightPx);
+        const pageCanvas = document.createElement("canvas");
+        pageCanvas.width = canvas.width;
+        pageCanvas.height = sliceHeightPx;
+        const ctx = pageCanvas.getContext("2d");
+        if (!ctx) throw new Error("Failed to create export canvas context");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+        ctx.drawImage(
+          canvas,
+          0,
+          renderedHeightPx,
+          canvas.width,
+          sliceHeightPx,
+          0,
+          0,
+          canvas.width,
+          sliceHeightPx
+        );
+
+        const imgData = pageCanvas.toDataURL("image/png");
+        const sliceHeightMm = sliceHeightPx / pxPerMm;
+        if (pageIndex > 0) pdf.addPage();
+        pdf.addImage(imgData, "PNG", margin, margin, contentWidth, sliceHeightMm, undefined, "FAST");
+        renderedHeightPx += sliceHeightPx;
+        pageIndex += 1;
       }
 
-      const fileName = `cumulative-dashboard-${process?.name || "process"}-${new Date().toISOString().slice(0, 10)}.pdf`;
+      const safeProcessName = (process?.name || "process")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      const fileName = `cumulative-dashboard-${safeProcessName || "process"}-${new Date().toISOString().slice(0, 10)}.pdf`;
       pdf.save(fileName);
     } catch (err) {
       console.error("PDF export error:", err);
     } finally {
+      if (sandbox && sandbox.parentNode) sandbox.parentNode.removeChild(sandbox);
       setExportingPdf(false);
     }
   };
@@ -693,7 +753,7 @@ const Singleprocesscumulativedashboard = () => {
                   <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm overflow-hidden p-5">
                     <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Status Distribution</h3>
                     <div className="h-[200px]">
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={1}>
                         <PieChart>
                           <Pie data={pieData} cx="50%" cy="50%" innerRadius={50} outerRadius={75} paddingAngle={2} dataKey="value" nameKey="label">
                             {pieData.map((entry, index) => (
@@ -719,7 +779,7 @@ const Singleprocesscumulativedashboard = () => {
                   <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm overflow-hidden p-5">
                     <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Quality Score Distribution</h3>
                     <div className="h-[200px]">
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={1}>
                         <BarChart data={qualityHistogramData} layout="vertical" margin={{ left: 0, right: 20 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" horizontal={false} />
                           <XAxis type="number" tick={{ fontSize: 10 }} />
@@ -739,7 +799,7 @@ const Singleprocesscumulativedashboard = () => {
                   <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm overflow-hidden p-5">
                     <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Fatal vs Non-Fatal Yes Rate</h3>
                     <div className="h-[200px]">
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={1}>
                         <BarChart data={fatalComparisonData} layout="vertical" margin={{ left: 0, right: 20 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" horizontal={false} />
                           <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10 }} />
@@ -763,7 +823,7 @@ const Singleprocesscumulativedashboard = () => {
               <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm overflow-hidden p-5">
                 <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Checklist Yes Rate (Top 10)</h3>
                 <div className="h-[280px]">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={1}>
                     <BarChart data={checklistYesRateData} layout="vertical" margin={{ left: 0, right: 20 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" horizontal={false} />
                       <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10 }} />
