@@ -79,6 +79,7 @@ const router = createBrowserRouter([
   { path: "/singlephonecumulativedashboard", element: <AuthGuard><LazyRoute><Singlephonecumulativedashboard /></LazyRoute></AuthGuard> },
   { path: "/singlephonecumulativdashboard", element: <AuthGuard><LazyRoute><Singlephonecumulativedashboard /></LazyRoute></AuthGuard> },
   { path: "/addprocess", element: <AuthGuard><LazyRoute><RegisterProcess /></LazyRoute></AuthGuard> },
+  { path: "/register-process", element: <AuthGuard><LazyRoute><RegisterProcess /></LazyRoute></AuthGuard> },
   { path: "/editprocess/:processId", element: <AuthGuard><LazyRoute><RegisterProcess /></LazyRoute></AuthGuard> },
   { path: "/qa-jobs", element: <AuthGuard><LazyRoute><QaJobs /></LazyRoute></AuthGuard> },
   { path: "*", element: <LazyRoute><NotFoundOrLogin /></LazyRoute> },
