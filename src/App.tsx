@@ -5,7 +5,7 @@ import Login from "./pages/newpages/Login";
 import Registration from "./pages/newpages/Registration";
 import Dashboard from "./pages/newpages/Dashboard";
 import Allprocesses from "./pages/newpages/Allprocesses";
-import Addprocess from "./pages/newpages/Addprocess";
+import RegisterProcess from "./pages/newpages/RegisterProcess";
 import Allprocesscumulativdashboard from "./pages/newpages/Allprocesscumulativdashboard";
 import Singleprocesscumulativedashboard from "./pages/newpages/Singleprocesscumulativedashboard";
 import Singlephonecumulativedashboard from "./pages/newpages/Singlephonecumulativedashboard";
@@ -19,6 +19,7 @@ import SingleFileResult from "./pages/newpages/Single_file_result";
 import NotFound from "./pages/newpages/NotFound";
 import QaJobs from "./pages/newpages/QaJobs";
 import AuthGuard from "./components/AuthGuard";
+import AdminGuard from "./components/AdminGuard";
 
 function App() {
   return (
@@ -56,10 +57,11 @@ function App() {
           <Route path="/singleprocesscumulativdashboard" element={<AuthGuard><Singleprocesscumulativedashboard /></AuthGuard>} />
           <Route path="/singlephonecumulativedashboard" element={<AuthGuard><Singlephonecumulativedashboard /></AuthGuard>} />
           <Route path="/singlephonecumulativdashboard" element={<AuthGuard><Singlephonecumulativedashboard /></AuthGuard>} />
-          <Route path="/addprocess" element={<AuthGuard><Addprocess /></AuthGuard>} />
+          <Route path="/addprocess" element={<AuthGuard><AdminGuard><RegisterProcess /></AdminGuard></AuthGuard>} />
+          <Route path="/addprocess/:processId" element={<AuthGuard><AdminGuard><RegisterProcess /></AdminGuard></AuthGuard>} />
           <Route path="/qa-jobs" element={<AuthGuard><QaJobs /></AuthGuard>} />
 
-          {/* 404 Route - Direct check to ensure unauthenticated users ALWAYS go to login */}
+          {/* 404 Route */}
           <Route
             path="*"
             element={
@@ -67,15 +69,12 @@ function App() {
                 const accent = localStorage.getItem("access_token");
                 const auth = localStorage.getItem("auth_token");
                 const rawToken = (accent || auth || "").trim();
-
-                // Extremely strict check for a valid-looking token
                 const isAuthed =
                   rawToken !== "" &&
                   rawToken !== "null" &&
                   rawToken !== "undefined" &&
                   !rawToken.includes("[object") &&
                   rawToken.length > 20;
-
                 return isAuthed ? <NotFound /> : <Navigate to="/login" replace />;
               })()
             }

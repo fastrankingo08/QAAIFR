@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
@@ -266,7 +266,35 @@ const Singleprocesscumulativedashboard = () => {
         ? getErrorMessage(processError, "Failed to load process cumulative dashboard.")
         : "";
 
+  const isAccessDenied = useMemo(() => {
+    if (!processError) return false;
+    const status = "status" in processError ? (processError as { status?: number }).status : 0;
+    if (status === 403) return true;
+    const msg = (typeof error === "string" ? error : "").toLowerCase();
+    return (
+      msg.includes("don't have access") ||
+      msg.includes("access denied") ||
+      msg.includes("no access") ||
+      msg.includes("not authorized") ||
+      msg.includes("forbidden")
+    );
+  }, [processError, error]);
+
+  useEffect(() => {
+    if (isAccessDenied) {
+      navigate("/allprocesscumulativedashboard", { replace: true });
+    }
+  }, [isAccessDenied, navigate]);
+
   const toggleSidebar = () => setIsCollapsed((prev) => !prev);
+
+  if (isAccessDenied) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] dark:bg-gray-950">
+        <div className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-[#2C71F6] border-t-transparent" />
+      </div>
+    );
+  }
 
   const toggleNumbersSort = (key: NumbersSortKey) => {
     if (numbersSortKey === key) setNumbersSortDir((d) => (d === "asc" ? "desc" : "asc"));

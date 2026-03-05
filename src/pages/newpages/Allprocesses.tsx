@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, LayoutGrid, List, Plus, Search } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import { ArrowLeft, LayoutGrid, List, Plus, Search, User } from "lucide-react";
 import Navbar from "../../components/Navbar";
 import Sidebar from "../../components/Sidebar";
-import { useGetDashboardQuery, useGetProcessesQuery } from "../../store/apiSlice";
+import { useGetDashboardQuery, useGetProcessesQuery, useGetUsersQuery } from "../../store/apiSlice";
 import { getErrorMessage } from "../../store/errorUtils";
 
 interface ProcessItem {
@@ -36,6 +36,10 @@ interface ProcessItem {
     };
   };
   is_active?: boolean;
+  owner_id?: number;
+  owner_name?: string;
+  manager_user_id?: number;
+  manager_name?: string;
 }
 
 interface ProcessDistributionItem {
@@ -80,9 +84,13 @@ const Allprocesses = () => {
 
   const { data: dashboardData, isLoading: dashLoading, error: dashError } = useGetDashboardQuery();
   const { data: processList = [], isLoading: procLoading } = useGetProcessesQuery();
+  const { data: usersList = [] } = useGetUsersQuery(undefined, {
+    skip: !processList.some((p) => (p.owner_id ?? p.manager_user_id) != null && !(p.owner_name ?? p.manager_name)),
+  });
 
   const loading = dashLoading || procLoading;
   const error = dashError ? getErrorMessage(dashError, "Failed to load process list.") : "";
+  const isAdmin = (dashboardData?.user?.role ?? "").toLowerCase() === "admin";
 
   useEffect(() => {
     if (dashboardData?.process_distribution) {
@@ -92,9 +100,37 @@ const Allprocesses = () => {
     }
   }, [dashboardData]);
 
+  const accessibleIds = useMemo(() => {
+    const list = dashboardData?.accessible_processes ?? [];
+    return new Set(list.map((p) => p.id).filter((id): id is number => typeof id === "number"));
+  }, [dashboardData?.accessible_processes]);
+
+  const usersById = useMemo(() => {
+    const map = new Map<number, string>();
+    usersList.forEach((u) => map.set(u.id, u.name ?? `User ${u.id}`));
+    return map;
+  }, [usersList]);
+
+  const processesToShow = useMemo(() => {
+    let list = isAdmin ? processList : processList.filter((p) => {
+      const pid = p.id ?? p.process_id;
+      return typeof pid === "number" && accessibleIds.has(pid);
+    });
+    if (accessibleIds.size === 0 && !isAdmin) return [];
+    return list.map((p) => {
+      const ownerId = p.owner_id ?? p.manager_user_id;
+      const hasName = p.owner_name ?? p.manager_name;
+      if (ownerId != null && !hasName && usersById.size > 0) {
+        const resolvedName = usersById.get(ownerId);
+        if (resolvedName) return { ...p, owner_name: p.owner_name ?? resolvedName, manager_name: p.manager_name ?? resolvedName };
+      }
+      return p;
+    });
+  }, [isAdmin, processList, accessibleIds, usersById]);
+
   useEffect(() => {
-    setProcesses(processList);
-  }, [processList]);
+    setProcesses(processesToShow);
+  }, [processesToShow]);
 
   useEffect(() => {
     return () => {
@@ -215,16 +251,6 @@ const Allprocesses = () => {
     };
   };
 
-  const handleOpen = (process: ProcessItem) => {
-    const processId = process.id ?? process.process_id;
-    navigate("/singleprocesscumulativedashboard", {
-      state: {
-        ...(typeof processId === "number" ? { processId } : {}),
-        selectedProcess: process.name,
-      },
-    });
-  };
-
   const getProcessInitial = (name: string) => {
     const trimmed = name?.trim();
     return trimmed ? trimmed.charAt(0).toUpperCase() : "P";
@@ -269,14 +295,16 @@ const Allprocesses = () => {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <button
-                  onClick={() => navigate("/addprocess")}
-                  className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-[#1d4ed8] hover:bg-blue-50 transition-colors"
-                >
-                  <Plus className="w-4 h-4" /> Add Process
-                </button>
-              </div>
+              {isAdmin && (
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <button
+                    onClick={() => navigate("/addprocess")}
+                    className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-[#1d4ed8] hover:bg-blue-50 transition-colors"
+                  >
+                    <Plus className="w-4 h-4" /> Add Process
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -331,7 +359,7 @@ const Allprocesses = () => {
                 <p className="text-sm text-gray-500 dark:text-gray-500 mt-1">
                   {searchTerm ? "Try a different search term." : "Add your first process to get started."}
                 </p>
-                {!searchTerm && (
+                {!searchTerm && isAdmin && (
                   <button
                     onClick={() => navigate("/addprocess")}
                     className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2C71F6] text-white font-medium hover:bg-[#2563eb] transition-colors"
@@ -379,6 +407,12 @@ const Allprocesses = () => {
                               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 line-clamp-2">
                                 {process.description}
                               </p>
+                            )}
+                            {(process.owner_name || process.manager_name) && (
+                              <div className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400">
+                                <User className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{(process.owner_name ?? process.manager_name) || "—"}</span>
+                              </div>
                             )}
                             {typeof stats.total === "number" && (
                               <p className="mt-0.5 text-2xl font-bold text-[#2C71F6]">{formatCell(stats.total)}</p>
@@ -431,12 +465,26 @@ const Allprocesses = () => {
                           </div>
                         )}
 
-                        <button
-                          onClick={() => handleOpen(process)}
-                          className="mt-5 w-full py-2.5 rounded-lg bg-[#2C71F6] text-white text-sm font-semibold hover:bg-[#2563eb] transition-colors"
-                        >
-                          View Details →
-                        </button>
+                        <div className={`mt-5 grid gap-2 ${isAdmin ? "grid-cols-2" : "grid-cols-1"}`}>
+                          <Link
+                            to="/singleprocesscumulativedashboard"
+                            state={{ processId: process.id ?? process.process_id, selectedProcess: process.name }}
+                            className="w-full py-2.5 rounded-lg bg-[#2C71F6] text-white text-sm font-semibold hover:bg-[#2563eb] transition-colors text-center"
+                          >
+                            View Details
+                          </Link>
+                          {isAdmin && (
+                            <Link
+                              to={process.id != null || process.process_id != null ? `/addprocess/${process.id ?? process.process_id}` : "#"}
+                              onClick={(e) => {
+                                if (process.id === undefined && process.process_id === undefined) e.preventDefault();
+                              }}
+                              className={`w-full py-2.5 rounded-lg border border-[#2C71F6] text-[#2C71F6] text-sm font-semibold hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors text-center ${process.id === undefined && process.process_id === undefined ? "pointer-events-none opacity-50" : ""}`}
+                            >
+                              Edit Config
+                            </Link>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -448,6 +496,7 @@ const Allprocesses = () => {
                   <thead className="bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700">
                     <tr>
                       <th className="px-6 py-4 font-semibold text-gray-700 dark:text-gray-300">Process</th>
+                      <th className="px-5 py-4 font-semibold text-gray-700 dark:text-gray-300">Manager</th>
                       {visibleListColumns.map((column) => (
                         <th key={column.key} className="px-5 py-4 font-semibold text-gray-700 dark:text-gray-300">
                           {column.label}
@@ -470,18 +519,42 @@ const Allprocesses = () => {
                               <span className="font-medium text-gray-900 dark:text-gray-100">{process.name}</span>
                             </div>
                           </td>
+                          <td className="px-5 py-4 text-gray-600 dark:text-gray-400">
+                            {(process.owner_name || process.manager_name) ? (
+                              <span className="flex items-center gap-1.5">
+                                <User className="w-3.5 h-3.5 shrink-0" />
+                                {process.owner_name ?? process.manager_name}
+                              </span>
+                            ) : (
+                              <span className="text-gray-400 dark:text-gray-500">—</span>
+                            )}
+                          </td>
                           {visibleListColumns.map((column) => (
                             <td key={`${processKey}-${column.key}`} className={`px-5 py-4 ${column.className || "text-gray-700 dark:text-gray-300"}`}>
                               {formatCell(stats[column.key])}
                             </td>
                           ))}
                           <td className="px-5 py-4 text-right">
-                            <button
-                              onClick={() => handleOpen(process)}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2C71F6] text-white text-sm font-medium hover:bg-[#2563eb] transition-colors"
-                            >
-                              View <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
-                            </button>
+                            <div className="inline-flex items-center gap-2">
+                              {isAdmin && (
+                                <Link
+                                  to={process.id != null || process.process_id != null ? `/addprocess/${process.id ?? process.process_id}` : "#"}
+                                  onClick={(e) => {
+                                    if (process.id === undefined && process.process_id === undefined) e.preventDefault();
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#2C71F6] text-[#2C71F6] text-sm font-medium hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors ${process.id === undefined && process.process_id === undefined ? "pointer-events-none opacity-50" : ""}`}
+                                >
+                                  Edit
+                                </Link>
+                              )}
+                              <Link
+                                to="/singleprocesscumulativedashboard"
+                                state={{ processId: process.id ?? process.process_id, selectedProcess: process.name }}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2C71F6] text-white text-sm font-medium hover:bg-[#2563eb] transition-colors"
+                              >
+                                View <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       );

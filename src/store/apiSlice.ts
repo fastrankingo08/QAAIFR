@@ -14,6 +14,10 @@ export interface ProcessItem {
   status?: string;
   batches_count?: number;
   files_count?: number;
+  owner_id?: number;
+  owner_name?: string;
+  manager_user_id?: number;
+  manager_name?: string;
   stats_card?: {
     batches?: number;
     files_total?: number;
@@ -219,17 +223,38 @@ export const api = createApi({
       transformResponse: (raw: unknown) => {
         if (Array.isArray(raw)) {
           return raw
-            .filter((x: unknown) => x && typeof (x as ProcessItem).id === "number" && typeof (x as ProcessItem).name === "string")
+            .filter((x: unknown) => x && typeof (x as ProcessItem).name === "string")
             .map((x: unknown) => {
-              const p = x as ProcessItem;
-              return { id: p.id, name: p.name, is_active: p.is_active };
+              const p = x as ProcessItem & { owner?: { id?: number; name?: string }; manager_user?: { id?: number; name?: string } };
+              const owner = p.owner;
+              const managerUser = p.manager_user;
+              return {
+                id: p.id ?? (typeof (p as { process_id?: number }).process_id === "number" ? (p as { process_id: number }).process_id : undefined),
+                process_id: (p as { process_id?: number }).process_id,
+                name: p.name,
+                process_name: (p as { process_name?: string }).process_name,
+                process_type: p.process_type,
+                description: p.description,
+                status: p.status,
+                batches_count: (p as { batches_count?: number }).batches_count,
+                files_count: (p as { files_count?: number }).files_count,
+                owner_id: p.owner_id ?? owner?.id,
+                owner_name: p.owner_name ?? owner?.name,
+                manager_user_id: p.manager_user_id ?? managerUser?.id,
+                manager_name: p.manager_name ?? managerUser?.name,
+                stats_card: p.stats_card,
+                is_active: p.is_active,
+              };
             });
         }
         const paged = raw as { processes?: Array<Record<string, unknown>> };
         if (Array.isArray(paged?.processes)) {
           return paged.processes
             .filter((x) => x && typeof x.name === "string")
-            .map((p) => ({
+            .map((p) => {
+              const owner = p.owner as { id?: number; name?: string } | undefined;
+              const managerUser = p.manager_user as { id?: number; name?: string } | undefined;
+              return {
               id: typeof p.id === "number" ? p.id : typeof p.process_id === "number" ? p.process_id : undefined,
               process_id: typeof p.process_id === "number" ? p.process_id : undefined,
               name: String(p.name ?? ""),
@@ -239,6 +264,10 @@ export const api = createApi({
               status: typeof p.status === "string" ? p.status : undefined,
               batches_count: typeof p.batches_count === "number" ? p.batches_count : undefined,
               files_count: typeof p.files_count === "number" ? p.files_count : undefined,
+              owner_id: typeof p.owner_id === "number" ? p.owner_id : owner?.id,
+              owner_name: typeof p.owner_name === "string" ? p.owner_name : owner?.name,
+              manager_user_id: typeof p.manager_user_id === "number" ? p.manager_user_id : managerUser?.id,
+              manager_name: typeof p.manager_name === "string" ? p.manager_name : managerUser?.name,
               stats_card: typeof p.stats_card === "object" && p.stats_card != null ? (p.stats_card as ProcessItem["stats_card"]) : undefined,
               is_active:
                 typeof p.is_active === "boolean"
@@ -246,10 +275,23 @@ export const api = createApi({
                   : typeof p.status === "string"
                     ? p.status.toLowerCase() === "active"
                     : undefined,
-            }));
+            };
+            });
         }
-        const d = raw as { accessible_processes?: ProcessItem[] };
-        return (d?.accessible_processes ?? []).map((p) => ({ id: p.id, name: p.name, is_active: p.is_active }));
+        const d = raw as { accessible_processes?: Array<Record<string, unknown>> };
+        return (d?.accessible_processes ?? []).map((p) => {
+          const owner = p.owner as { id?: number; name?: string } | undefined;
+          const managerUser = p.manager_user as { id?: number; name?: string } | undefined;
+          return {
+            id: p.id as number,
+            name: String(p.name ?? ""),
+            is_active: p.is_active as boolean | undefined,
+            owner_id: (p.owner_id as number) ?? owner?.id,
+            owner_name: (p.owner_name as string) ?? owner?.name,
+            manager_user_id: (p.manager_user_id as number) ?? managerUser?.id,
+            manager_name: (p.manager_name as string) ?? managerUser?.name,
+          };
+        });
       },
       transformErrorResponse: (res) => ({
         status: res.status,
@@ -260,6 +302,24 @@ export const api = createApi({
       }),
     }),
 
+    getProcessFull: builder.query<Record<string, unknown>, string | number>({
+      query: (id) => `/api/v1/processes/${encodeURIComponent(String(id))}/full`,
+      providesTags: (_, id) => [{ type: TAG.Processes, id: String(id) }],
+    }),
+
+    getUsers: builder.query<Array<{ id: number; name?: string; email?: string }>, void>({
+      query: () => "/api/v1/users",
+      transformResponse: (raw: unknown) => {
+        const data = raw as { users?: Array<{ id?: number; user_id?: number; name?: string; email?: string; full_name?: string }> };
+        const list = Array.isArray(data?.users) ? data.users : Array.isArray(raw) ? (raw as Array<{ id?: number; user_id?: number; name?: string; email?: string; full_name?: string }>) : [];
+        return list.map((u) => ({
+          id: u.id ?? u.user_id ?? 0,
+          name: u.name ?? u.full_name ?? u.email ?? `User ${u.id ?? u.user_id}`,
+          email: u.email ?? "",
+        }));
+      },
+    }),
+
     getProcessesFromDashboard: builder.query<ProcessItem[], void>({
       query: () => "/api/v1/dashboard",
       providesTags: [TAG.Processes],
@@ -267,6 +327,23 @@ export const api = createApi({
         const data = raw as { accessible_processes?: ProcessItem[] };
         const arr = data?.accessible_processes ?? [];
         return arr.map((p) => ({ id: p.id, name: p.name, is_active: p.is_active }));
+      },
+    }),
+
+    createProcess: builder.mutation<
+      { process_id?: number; id?: number; name?: string; [key: string]: unknown },
+      { name: string; description?: string; process_type?: string; config?: Record<string, unknown> }
+    >({
+      query: (body) => ({
+        url: "/api/v1/processes",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: [TAG.Processes, TAG.Dashboard],
+      transformErrorResponse: (res) => {
+        const data = res.data as { detail?: string; message?: string } | undefined;
+        const msg = typeof data?.detail === "string" ? data.detail : typeof data?.message === "string" ? data.message : "Failed to create process";
+        return { status: res.status, data: res.data, message: msg };
       },
     }),
 
@@ -442,7 +519,10 @@ export const api = createApi({
 
 export const {
   useGetProcessesQuery,
+  useGetProcessFullQuery,
+  useGetUsersQuery,
   useGetProcessesFromDashboardQuery,
+  useCreateProcessMutation,
   useGetDashboardQuery,
   useListBatchesQuery,
   useGetBatchByUuidQuery,

@@ -37,6 +37,7 @@ export const API_PATHS = {
   dashboard: "/api/v1/dashboard",
   processes: {
     list: "/api/v1/processes",
+    create: "/api/v1/processes",
     simple: "/api/v1/simple/processes",
   },
   batches: {
@@ -57,6 +58,10 @@ export const API_PATHS = {
   qa: {
     jobs: "/api/v1/qa/jobs",
     jobRetry: (id: string | number) => `/api/v1/qa/jobs/${encodeURIComponent(String(id))}/retry`,
+  },
+  users: {
+    list: "/api/v1/users",
+    invite: "/api/v1/users/invite",
   },
   cumulative: {
     overall: (limit?: number) =>
