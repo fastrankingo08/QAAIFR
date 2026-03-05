@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Download, Phone, RefreshCw, Search } from "lucide-react";
+import html2canvas from "html2canvas";
+import { jsPDF } from "jspdf";
 import Navbar from "../../components/Navbar";
 import Sidebar from "../../components/Sidebar";
 import { useGetCumulativePhoneQuery } from "../../store/apiSlice";
@@ -199,6 +201,8 @@ const Singlephonecumulativedashboard = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [fileSearch, setFileSearch] = useState("");
   const [checklistSearch, setChecklistSearch] = useState("");
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const exportContentRef = useRef<HTMLDivElement>(null);
 
   const toggleSidebar = () => setIsCollapsed((prev) => !prev);
 
@@ -312,6 +316,131 @@ const Singlephonecumulativedashboard = () => {
     return checklistData.filter((r) => r.question.toLowerCase().includes(q));
   }, [checklistData, checklistSearch]);
 
+  const handleExportPdf = async () => {
+    const el = exportContentRef.current;
+    if (!el) return;
+    setExportingPdf(true);
+    let sandbox: HTMLDivElement | null = null;
+    const hasUnsupportedColorFn = (value: string) =>
+      /(oklch|oklab|lab|lch|color)\(/i.test(value);
+    try {
+      const sourceWidth = Math.max(el.scrollWidth, Math.ceil(el.getBoundingClientRect().width));
+      const clone = el.cloneNode(true) as HTMLElement;
+
+      const copyComputedStyles = (sourceNode: Element, targetNode: Element) => {
+        const sourceEl = sourceNode as HTMLElement;
+        const targetEl = targetNode as HTMLElement;
+        const computed = getComputedStyle(sourceEl);
+        targetEl.removeAttribute("class");
+        targetEl.removeAttribute("style");
+        for (let i = 0; i < computed.length; i++) {
+          const prop = computed[i];
+          const value = computed.getPropertyValue(prop);
+          if (!value) continue;
+          if (prop.startsWith("--")) continue;
+          if (hasUnsupportedColorFn(value)) continue;
+          targetEl.style.setProperty(prop, value, computed.getPropertyPriority(prop));
+        }
+        ["fill", "stroke", "color", "stop-color", "flood-color", "lighting-color", "bgcolor"].forEach((attr) => {
+          const attrValue = targetEl.getAttribute(attr);
+          if (attrValue && hasUnsupportedColorFn(attrValue)) targetEl.setAttribute(attr, "#000000");
+        });
+
+        const sourceChildren = Array.from(sourceEl.children);
+        const targetChildren = Array.from(targetEl.children);
+        sourceChildren.forEach((child, idx) => {
+          const targetChild = targetChildren[idx];
+          if (targetChild) copyComputedStyles(child, targetChild);
+        });
+      };
+
+      copyComputedStyles(el, clone);
+      clone.style.width = `${sourceWidth}px`;
+
+      sandbox = document.createElement("div");
+      sandbox.style.position = "fixed";
+      sandbox.style.left = "-100000px";
+      sandbox.style.top = "0";
+      sandbox.style.width = `${sourceWidth}px`;
+      sandbox.style.background = "#ffffff";
+      sandbox.style.zIndex = "-1";
+      sandbox.appendChild(clone);
+      document.body.appendChild(sandbox);
+
+      const canvas = await html2canvas(clone, {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        backgroundColor: "#ffffff",
+        width: clone.scrollWidth,
+        height: clone.scrollHeight,
+        scrollX: 0,
+        scrollY: 0,
+        onclone: (clonedDoc) => {
+          clonedDoc.querySelectorAll("style, link[rel='stylesheet']").forEach((node) => node.remove());
+          clonedDoc.querySelectorAll<HTMLElement>("*").forEach((node) => {
+            const styleAttr = node.getAttribute("style");
+            if (styleAttr && hasUnsupportedColorFn(styleAttr)) node.removeAttribute("style");
+            ["fill", "stroke", "color", "stop-color", "flood-color", "lighting-color", "bgcolor"].forEach((attr) => {
+              const v = node.getAttribute(attr);
+              if (v && hasUnsupportedColorFn(v)) node.setAttribute(attr, "#000000");
+            });
+          });
+          if (clonedDoc.body) clonedDoc.body.style.background = "#ffffff";
+        },
+      });
+
+      const pdf = new jsPDF("p", "mm", "a4");
+      const pageWidth = 210;
+      const pageHeight = 297;
+      const margin = 10;
+      const contentWidth = pageWidth - 2 * margin;
+      const contentHeight = pageHeight - 2 * margin;
+      const pxPerMm = canvas.width / contentWidth;
+      const pageHeightPx = Math.floor(contentHeight * pxPerMm);
+      let renderedHeightPx = 0;
+      let pageIndex = 0;
+
+      while (renderedHeightPx < canvas.height) {
+        const sliceHeightPx = Math.min(pageHeightPx, canvas.height - renderedHeightPx);
+        const pageCanvas = document.createElement("canvas");
+        pageCanvas.width = canvas.width;
+        pageCanvas.height = sliceHeightPx;
+        const ctx = pageCanvas.getContext("2d");
+        if (!ctx) throw new Error("Failed to create export canvas context");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+        ctx.drawImage(
+          canvas,
+          0,
+          renderedHeightPx,
+          canvas.width,
+          sliceHeightPx,
+          0,
+          0,
+          canvas.width,
+          sliceHeightPx
+        );
+
+        const imgData = pageCanvas.toDataURL("image/png");
+        const sliceHeightMm = sliceHeightPx / pxPerMm;
+        if (pageIndex > 0) pdf.addPage();
+        pdf.addImage(imgData, "PNG", margin, margin, contentWidth, sliceHeightMm, undefined, "FAST");
+        renderedHeightPx += sliceHeightPx;
+        pageIndex += 1;
+      }
+
+      const safePhone = (apiData?.phone_number || resolvedPhoneNumber || "phone").replace(/\D+/g, "");
+      const fileName = `phone-cumulative-dashboard-${safePhone || "phone"}-${new Date().toISOString().slice(0, 10)}.pdf`;
+      pdf.save(fileName);
+    } catch (err) {
+      console.error("PDF export error:", err);
+    } finally {
+      if (sandbox && sandbox.parentNode) sandbox.parentNode.removeChild(sandbox);
+      setExportingPdf(false);
+    }
+  };
+
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-slate-900 overflow-x-hidden">
       <Sidebar isCollapsed={isCollapsed} toggleSidebar={toggleSidebar} />
@@ -351,8 +480,13 @@ const Singlephonecumulativedashboard = () => {
                 >
                   <RefreshCw size={16} /> Refresh
                 </button>
-                <button className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 transition-colors">
-                  <Download size={16} /> Export
+                <button
+                  type="button"
+                  onClick={handleExportPdf}
+                  disabled={exportingPdf}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-60 transition-colors"
+                >
+                  <Download size={16} /> {exportingPdf ? "Exporting..." : "Export PDF"}
                 </button>
               </div>
             </div>
@@ -367,7 +501,7 @@ const Singlephonecumulativedashboard = () => {
             <div className="mb-6 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30 px-4 py-3 text-sm text-red-700 dark:text-red-300">{error}</div>
           )}
 
-          <div className="space-y-6">
+          <div ref={exportContentRef} className="space-y-6">
             {/* Files - Card Grid */}
             <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg shadow-gray-200/50 dark:shadow-none overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
