@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, LayoutGrid, List, Plus, Search, User } from "lucide-react";
 import Navbar from "../../components/Navbar";
 import Sidebar from "../../components/Sidebar";
@@ -42,15 +42,6 @@ interface ProcessItem {
   manager_name?: string;
 }
 
-interface ProcessDistributionItem {
-  process_id: number;
-  process_name: string;
-  total_files: number;
-  completed_files: number;
-  pending_files: number;
-  failed_files: number;
-}
-
 type ProcessStats = {
   batches: number | null;
   total: number | null;
@@ -70,8 +61,6 @@ const Allprocesses = () => {
   const navigate = useNavigate();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [processes, setProcesses] = useState<ProcessItem[]>([]);
-  const [processDistribution, setProcessDistribution] = useState<ProcessDistributionItem[]>([]);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [page, setPage] = useState(1);
   const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -87,14 +76,10 @@ const Allprocesses = () => {
   const loading = dashLoading || procLoading;
   const error = dashError ? getErrorMessage(dashError, "Failed to load process list.") : "";
   const isAdmin = (dashboardData?.user?.role ?? "").toLowerCase() === "admin";
-
-  useEffect(() => {
-    if (dashboardData?.process_distribution) {
-      setProcessDistribution(dashboardData.process_distribution);
-    } else {
-      setProcessDistribution([]);
-    }
-  }, [dashboardData]);
+  const processDistribution = useMemo(
+    () => dashboardData?.process_distribution ?? [],
+    [dashboardData?.process_distribution]
+  );
 
   const accessibleIds = useMemo(() => {
     const list = dashboardData?.accessible_processes ?? [];
@@ -108,7 +93,7 @@ const Allprocesses = () => {
   }, [usersList]);
 
   const processesToShow = useMemo(() => {
-    let list = isAdmin ? processList : processList.filter((p) => {
+    const list = isAdmin ? processList : processList.filter((p) => {
       const pid = p.id ?? p.process_id;
       return typeof pid === "number" && accessibleIds.has(pid);
     });
@@ -125,10 +110,6 @@ const Allprocesses = () => {
   }, [isAdmin, processList, accessibleIds, usersById]);
 
   useEffect(() => {
-    setProcesses(processesToShow);
-  }, [processesToShow]);
-
-  useEffect(() => {
     return () => {
       if (hideTimeoutRef.current) {
         clearTimeout(hideTimeoutRef.current as unknown as number);
@@ -139,14 +120,14 @@ const Allprocesses = () => {
 
   const filteredProcesses = useMemo(() => {
     const query = searchTerm.toLowerCase();
-    return processes.filter((p) => {
+    return processesToShow.filter((p) => {
       return (
         p.name?.toLowerCase().includes(query) ||
         (p.process_type || "").toLowerCase().includes(query) ||
         (p.description || "").toLowerCase().includes(query)
       );
     });
-  }, [processes, searchTerm]);
+  }, [processesToShow, searchTerm]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProcesses.length / ITEMS_PER_PAGE));
   const pagedProcesses = filteredProcesses.slice(
@@ -460,18 +441,28 @@ const Allprocesses = () => {
                         )}
 
                         <div className="mt-5 grid gap-2 grid-cols-2">
-                          <a
-                            href={process.id != null || process.process_id != null ? `/singleprocesscumulativedashboard?process_id=${process.id ?? process.process_id}&process_name=${encodeURIComponent(process.name ?? "")}` : "#"}
+                          <Link
+                            to={process.id != null || process.process_id != null ? `/singleprocesscumulativedashboard?process_id=${process.id ?? process.process_id}&process_name=${encodeURIComponent(process.name ?? "")}` : "#"}
+                            onClick={(event) => {
+                              if (process.id == null && process.process_id == null) {
+                                event.preventDefault();
+                              }
+                            }}
                             className="w-full py-2.5 rounded-lg bg-[#2C71F6] text-white text-sm font-semibold hover:bg-[#2563eb] transition-colors text-center block"
                           >
                             View Details
-                          </a>
-                          <a
-                            href={process.id != null || process.process_id != null ? `/editprocess/${process.id ?? process.process_id}` : "#"}
+                          </Link>
+                          <Link
+                            to={process.id != null || process.process_id != null ? `/editprocess/${process.id ?? process.process_id}` : "#"}
+                            onClick={(event) => {
+                              if (process.id == null && process.process_id == null) {
+                                event.preventDefault();
+                              }
+                            }}
                             className={`w-full py-2.5 rounded-lg border border-[#2C71F6] text-[#2C71F6] text-sm font-semibold hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors text-center block ${process.id === undefined && process.process_id === undefined ? "pointer-events-none opacity-50" : ""}`}
                           >
                             Edit Config
-                          </a>
+                          </Link>
                         </div>
                       </div>
                     </div>
@@ -524,18 +515,28 @@ const Allprocesses = () => {
                           ))}
                           <td className="px-5 py-4 text-right">
                             <div className="inline-flex items-center gap-2">
-                              <a
-                                href={process.id != null || process.process_id != null ? `/editprocess/${process.id ?? process.process_id}` : "#"}
+                              <Link
+                                to={process.id != null || process.process_id != null ? `/editprocess/${process.id ?? process.process_id}` : "#"}
+                                onClick={(event) => {
+                                  if (process.id == null && process.process_id == null) {
+                                    event.preventDefault();
+                                  }
+                                }}
                                 className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#2C71F6] text-[#2C71F6] text-sm font-medium hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors ${process.id === undefined && process.process_id === undefined ? "pointer-events-none opacity-50" : ""}`}
                               >
                                 Edit
-                              </a>
-                              <a
-                                href={process.id != null || process.process_id != null ? `/singleprocesscumulativedashboard?process_id=${process.id ?? process.process_id}&process_name=${encodeURIComponent(process.name ?? "")}` : "#"}
+                              </Link>
+                              <Link
+                                to={process.id != null || process.process_id != null ? `/singleprocesscumulativedashboard?process_id=${process.id ?? process.process_id}&process_name=${encodeURIComponent(process.name ?? "")}` : "#"}
+                                onClick={(event) => {
+                                  if (process.id == null && process.process_id == null) {
+                                    event.preventDefault();
+                                  }
+                                }}
                                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2C71F6] text-white text-sm font-medium hover:bg-[#2563eb] transition-colors"
                               >
                                 View <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
-                              </a>
+                              </Link>
                             </div>
                           </td>
                         </tr>
