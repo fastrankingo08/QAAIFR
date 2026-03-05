@@ -20,21 +20,6 @@ import Sidebar from "../../components/Sidebar";
 import { useGetCumulativeOverallQuery, useGetCumulativeProcessQuery } from "../../store/apiSlice";
 import { getErrorMessage } from "../../store/errorUtils";
 
-interface OverallDashboardApiResponse {
-  processes: Array<{
-    process_id: number;
-    process_name: string;
-  }>;
-  recent_unique_numbers: Array<{
-    phone_number: string;
-    process_id: number;
-    process_name: string;
-    result_status: string;
-    cumulative_count: number;
-    last_updated: string;
-  }>;
-}
-
 interface ProcessDashboardApiResponse {
   process: {
     id: number;
@@ -227,9 +212,8 @@ const Singleprocesscumulativedashboard = () => {
   const dashboardData = useMemo(() => {
     if (!processData) return null;
     const payload = (processData as Record<string, unknown>)?.data ?? processData;
-    return (payload as ProcessDashboardApiResponse)?.process
-      ? (payload as ProcessDashboardApiResponse)
-      : (processData as ProcessDashboardApiResponse);
+    const typed = payload as unknown as ProcessDashboardApiResponse;
+    return typed?.process ? typed : (processData as unknown as ProcessDashboardApiResponse);
   }, [processData]);
 
   const recentNumbers = useMemo(() => {
