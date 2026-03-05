@@ -13,7 +13,11 @@ interface AdminGuardProps {
  */
 const AdminGuard = ({ children }: AdminGuardProps) => {
   const location = useLocation();
-  const { data, isLoading, isError } = useGetDashboardQuery();
+  const { data, isLoading, isError } = useGetDashboardQuery(undefined, {
+    refetchOnMountOrArgChange: false,
+  });
+  const role = data?.user?.role ?? "";
+  const isAdmin = role?.toLowerCase() === "admin";
 
   if (isLoading || isError) {
     if (isLoading) {
@@ -25,9 +29,6 @@ const AdminGuard = ({ children }: AdminGuardProps) => {
     }
     return <Navigate to="/allprocesses" state={{ from: location }} replace />;
   }
-
-  const role = data?.user?.role ?? "";
-  const isAdmin = role?.toLowerCase() === "admin";
 
   if (!isAdmin) {
     return <Navigate to="/allprocesses" state={{ from: location }} replace />;

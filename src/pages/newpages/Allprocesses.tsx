@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { ArrowLeft, LayoutGrid, List, Plus, Search, User } from "lucide-react";
 import Navbar from "../../components/Navbar";
 import Sidebar from "../../components/Sidebar";
@@ -62,10 +62,6 @@ type ProcessStats = {
   reworkPct: number | null;
   progress: number | null;
 };
-
-interface DashboardProcessResponse {
-  process_distribution?: ProcessDistributionItem[];
-}
 
 const ITEMS_PER_PAGE = 9;
 type StatKey = keyof ProcessStats;
@@ -295,16 +291,14 @@ const Allprocesses = () => {
                   </p>
                 </div>
               </div>
-              {isAdmin && (
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <button
-                    onClick={() => navigate("/addprocess")}
-                    className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-[#1d4ed8] hover:bg-blue-50 transition-colors"
-                  >
-                    <Plus className="w-4 h-4" /> Add Process
-                  </button>
-                </div>
-              )}
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  onClick={() => navigate("/addprocess")}
+                  className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-[#1d4ed8] hover:bg-blue-50 transition-colors"
+                >
+                  <Plus className="w-4 h-4" /> Add Process
+                </button>
+              </div>
             </div>
           </div>
 
@@ -359,7 +353,7 @@ const Allprocesses = () => {
                 <p className="text-sm text-gray-500 dark:text-gray-500 mt-1">
                   {searchTerm ? "Try a different search term." : "Add your first process to get started."}
                 </p>
-                {!searchTerm && isAdmin && (
+                {!searchTerm && (
                   <button
                     onClick={() => navigate("/addprocess")}
                     className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2C71F6] text-white font-medium hover:bg-[#2563eb] transition-colors"
@@ -465,25 +459,19 @@ const Allprocesses = () => {
                           </div>
                         )}
 
-                        <div className={`mt-5 grid gap-2 ${isAdmin ? "grid-cols-2" : "grid-cols-1"}`}>
-                          <Link
-                            to="/singleprocesscumulativedashboard"
-                            state={{ processId: process.id ?? process.process_id, selectedProcess: process.name }}
-                            className="w-full py-2.5 rounded-lg bg-[#2C71F6] text-white text-sm font-semibold hover:bg-[#2563eb] transition-colors text-center"
+                        <div className="mt-5 grid gap-2 grid-cols-2">
+                          <a
+                            href={process.id != null || process.process_id != null ? `/singleprocesscumulativedashboard?process_id=${process.id ?? process.process_id}&process_name=${encodeURIComponent(process.name ?? "")}` : "#"}
+                            className="w-full py-2.5 rounded-lg bg-[#2C71F6] text-white text-sm font-semibold hover:bg-[#2563eb] transition-colors text-center block"
                           >
                             View Details
-                          </Link>
-                          {isAdmin && (
-                            <Link
-                              to={process.id != null || process.process_id != null ? `/addprocess/${process.id ?? process.process_id}` : "#"}
-                              onClick={(e) => {
-                                if (process.id === undefined && process.process_id === undefined) e.preventDefault();
-                              }}
-                              className={`w-full py-2.5 rounded-lg border border-[#2C71F6] text-[#2C71F6] text-sm font-semibold hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors text-center ${process.id === undefined && process.process_id === undefined ? "pointer-events-none opacity-50" : ""}`}
-                            >
-                              Edit Config
-                            </Link>
-                          )}
+                          </a>
+                          <a
+                            href={process.id != null || process.process_id != null ? `/editprocess/${process.id ?? process.process_id}` : "#"}
+                            className={`w-full py-2.5 rounded-lg border border-[#2C71F6] text-[#2C71F6] text-sm font-semibold hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors text-center block ${process.id === undefined && process.process_id === undefined ? "pointer-events-none opacity-50" : ""}`}
+                          >
+                            Edit Config
+                          </a>
                         </div>
                       </div>
                     </div>
@@ -536,24 +524,18 @@ const Allprocesses = () => {
                           ))}
                           <td className="px-5 py-4 text-right">
                             <div className="inline-flex items-center gap-2">
-                              {isAdmin && (
-                                <Link
-                                  to={process.id != null || process.process_id != null ? `/addprocess/${process.id ?? process.process_id}` : "#"}
-                                  onClick={(e) => {
-                                    if (process.id === undefined && process.process_id === undefined) e.preventDefault();
-                                  }}
-                                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#2C71F6] text-[#2C71F6] text-sm font-medium hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors ${process.id === undefined && process.process_id === undefined ? "pointer-events-none opacity-50" : ""}`}
-                                >
-                                  Edit
-                                </Link>
-                              )}
-                              <Link
-                                to="/singleprocesscumulativedashboard"
-                                state={{ processId: process.id ?? process.process_id, selectedProcess: process.name }}
+                              <a
+                                href={process.id != null || process.process_id != null ? `/editprocess/${process.id ?? process.process_id}` : "#"}
+                                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#2C71F6] text-[#2C71F6] text-sm font-medium hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors ${process.id === undefined && process.process_id === undefined ? "pointer-events-none opacity-50" : ""}`}
+                              >
+                                Edit
+                              </a>
+                              <a
+                                href={process.id != null || process.process_id != null ? `/singleprocesscumulativedashboard?process_id=${process.id ?? process.process_id}&process_name=${encodeURIComponent(process.name ?? "")}` : "#"}
                                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2C71F6] text-white text-sm font-medium hover:bg-[#2563eb] transition-colors"
                               >
                                 View <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
-                              </Link>
+                              </a>
                             </div>
                           </td>
                         </tr>

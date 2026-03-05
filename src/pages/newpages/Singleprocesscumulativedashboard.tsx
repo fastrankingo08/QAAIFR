@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import {
@@ -183,6 +183,7 @@ const displayPercent = (value: number | null | undefined, digits = 1) =>
 const Singleprocesscumulativedashboard = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [openSections, setOpenSections] = useState<string[]>([]);
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -194,8 +195,17 @@ const Singleprocesscumulativedashboard = () => {
   const [checklistSortDir, setChecklistSortDir] = useState<"asc" | "desc">("asc");
   const exportContentRef = useRef<HTMLDivElement>(null);
 
-  const selectedProcessName = (location.state?.selectedProcess as string | undefined) || "";
-  const selectedProcessId = (location.state?.processId as number | undefined) || null;
+  const selectedProcessName =
+    (location.state?.selectedProcess as string | undefined) ||
+    searchParams.get("process_name") ||
+    "";
+  const selectedProcessIdFromState = location.state?.processId as number | undefined;
+  const selectedProcessIdFromQuery = Number(searchParams.get("process_id"));
+  const selectedProcessId =
+    selectedProcessIdFromState ??
+    (Number.isFinite(selectedProcessIdFromQuery) && selectedProcessIdFromQuery > 0
+      ? selectedProcessIdFromQuery
+      : null);
 
   const { data: overallData } = useGetCumulativeOverallQuery(50);
   const resolvedProcessId = useMemo(() => {
