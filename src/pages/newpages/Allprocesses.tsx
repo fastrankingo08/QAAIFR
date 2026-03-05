@@ -441,18 +441,17 @@ const Allprocesses = () => {
                         )}
 
                         <div className="mt-5 grid gap-2 grid-cols-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (process.id == null && process.process_id == null) return;
-                              navigate(
-                                `/singleprocesscumulativedashboard?process_id=${process.id ?? process.process_id}&process_name=${encodeURIComponent(process.name ?? "")}`
-                              );
+                          <Link
+                            to={process.id != null || process.process_id != null ? `/singleprocesscumulativedashboard?process_id=${process.id ?? process.process_id}&process_name=${encodeURIComponent(process.name ?? "")}` : "#"}
+                            onClick={(event) => {
+                              if (process.id == null && process.process_id == null) {
+                                event.preventDefault();
+                              }
                             }}
                             className="w-full py-2.5 rounded-lg bg-[#2C71F6] text-white text-sm font-semibold hover:bg-[#2563eb] transition-colors text-center block"
                           >
                             View Details
-                          </button>
+                          </Link>
                           <Link
                             to={process.id != null || process.process_id != null ? `/editprocess/${process.id ?? process.process_id}` : "#"}
                             onClick={(event) => {
@@ -527,18 +526,17 @@ const Allprocesses = () => {
                               >
                                 Edit
                               </Link>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (process.id == null && process.process_id == null) return;
-                                  navigate(
-                                    `/singleprocesscumulativedashboard?process_id=${process.id ?? process.process_id}&process_name=${encodeURIComponent(process.name ?? "")}`
-                                  );
+                              <Link
+                                to={process.id != null || process.process_id != null ? `/singleprocesscumulativedashboard?process_id=${process.id ?? process.process_id}&process_name=${encodeURIComponent(process.name ?? "")}` : "#"}
+                                onClick={(event) => {
+                                  if (process.id == null && process.process_id == null) {
+                                    event.preventDefault();
+                                  }
                                 }}
                                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2C71F6] text-white text-sm font-medium hover:bg-[#2563eb] transition-colors"
                               >
                                 View <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
-                              </button>
+                              </Link>
                             </div>
                           </td>
                         </tr>
